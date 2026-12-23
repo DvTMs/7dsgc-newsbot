@@ -1,0 +1,9 @@
+services:
+  gc-bot:
+    build: .
+    container_name: 7dsgc-stalkbot
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped

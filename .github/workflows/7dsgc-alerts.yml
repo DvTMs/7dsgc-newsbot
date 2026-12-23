@@ -1,0 +1,114 @@
+name: 7DSGC Forum Alerts
+
+on:
+  schedule:
+    - cron: "4,19,34,49 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Action to run"
+        type: choice
+        required: true
+        default: check_new_posts
+        options:
+          - check_new_posts
+          - send_latest_post
+          - send_test_alert
+      source:
+        description: "Which forum(s) to check"
+        type: choice
+        required: true
+        default: all
+        options:
+          - all
+          - en
+          - jp
+      ping_everyone:
+        description: "Enable ping for send_latest_post / send_test_alert"
+        type: boolean
+        required: false
+        default: true
+      ping_role_id:
+        description: "Optional Discord Role ID (or <@&ROLE_ID>, @everyone, none) override"
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: 7dsgc-stalkbot-poll
+  cancel-in-progress: false
+
+jobs:
+  check-forums:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: "requirements-webhook.txt"
+
+      - name: Install dependencies
+        run: pip install -r requirements-webhook.txt
+
+      - name: Restore state cache
+        if: ${{ github.event_name == 'schedule' || inputs.mode == 'check_new_posts' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: data/state.json
+          key: 7dsgc-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: 7dsgc-state-
+
+      - name: Run 7DSGC forum alert check
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DEEPL_API_KEY: ${{ secrets.DEEPL_API_KEY }}
+          PING_TARGET: ${{ inputs.ping_role_id || vars.PING_TARGET || 'none' }}
+          ENABLE_EN_NEWS: ${{ vars.ENABLE_EN_NEWS || 'true' }}
+          ENABLE_EN_DEV_NOTES: ${{ vars.ENABLE_EN_DEV_NOTES || 'true' }}
+          ENABLE_JP_FORUM: ${{ vars.ENABLE_JP_FORUM || 'true' }}
+          JP_CATEGORIES: ${{ vars.JP_CATEGORIES }}
+          EXCLUDE_COMMUNITY_EVENTS: ${{ vars.EXCLUDE_COMMUNITY_EVENTS || 'false' }}
+          AUTO_TRANSLATE: ${{ vars.AUTO_TRANSLATE || 'true' }}
+          TRANSLATE_PROVIDER: ${{ vars.TRANSLATE_PROVIDER || 'auto' }}
+          MAX_POSTS_PER_POLL: ${{ vars.MAX_POSTS_PER_POLL || '5' }}
+          MAX_POST_AGE_HOURS: ${{ vars.MAX_POST_AGE_HOURS || '168' }}
+          WEBHOOK_USERNAME: ${{ vars.WEBHOOK_USERNAME || '7DSGC Alerts' }}
+          WEBHOOK_AVATAR_URL: ${{ vars.WEBHOOK_AVATAR_URL || 'none' }}
+          LOG_LEVEL: ${{ vars.LOG_LEVEL || 'INFO' }}
+          STATE_FILE: data/state.json
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          WORKFLOW_MODE: ${{ inputs.mode || 'check_new_posts' }}
+          SOURCE_FILTER: ${{ inputs.source || 'all' }}
+          PING_EVERYONE: ${{ inputs.ping_everyone }}
+        run: |
+          if [ "$WORKFLOW_MODE" = "send_latest_post" ]; then
+            if [ "$PING_EVERYONE" = "false" ]; then
+              python webhook_runner.py --latest --source "$SOURCE_FILTER" --no-ping
+            else
+              python webhook_runner.py --latest --source "$SOURCE_FILTER"
+            fi
+          elif [ "$WORKFLOW_MODE" = "send_test_alert" ]; then
+            if [ "$PING_EVERYONE" = "false" ]; then
+              python webhook_runner.py --test --no-ping
+            else
+              python webhook_runner.py --test
+            fi
+          else
+            python webhook_runner.py --source "$SOURCE_FILTER"
+          fi
+
+      - name: Save state cache
+        if: ${{ always() && (github.event_name == 'schedule' || inputs.mode == 'check_new_posts') && hashFiles('data/state.json') != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: data/state.json
+          key: 7dsgc-state-${{ github.run_id }}-${{ github.run_attempt }}
