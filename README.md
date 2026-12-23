@@ -36,15 +36,14 @@ This repo includes [`.github/workflows/7dsgc-alerts.yml`](.github/workflows/7dsg
 3. Name it `7DSGC Alerts` (optional) and click **Copy Webhook URL**. Keep it secret!
 
 ### Step 2: Add GitHub Secret (and Ping Role)
-1. Push this repo to GitHub (e.g., `DvTMs/7dsgc-stalkbot`).
-2. Open **Settings → Secrets and variables → Actions → Secrets** and add:
+1. Open **[Repository Actions Secrets](https://github.com/DvTMs/7dsgc-newsbot/settings/secrets/actions)** and add:
    - `DISCORD_WEBHOOK_URL`: *(the Webhook URL from Step 1)*
    - *(Optional)* `DEEPL_API_KEY`: if you prefer DeepL over the free keyless Google endpoints (keys ending in `:fx` automatically route to `api-free.deepl.com`).
-3. Open **Settings → Secrets and variables → Actions → Variables** and add:
+2. Open **[Repository Actions Variables](https://github.com/DvTMs/7dsgc-newsbot/settings/variables/actions)** and add:
    - `PING_TARGET`: *(your Discord Role ID, e.g. from a `7DSGC-ping` role — accepts numeric Role ID, `<@&ROLE_ID>`, `<@USER_ID>`, `@everyone`, `@here`, or `none`)*
 
 ### Step 3: Test Immediately
-1. Open the **Actions** tab → **7DSGC Forum Alerts**.
+1. Open the **[Actions tab](https://github.com/DvTMs/7dsgc-newsbot/actions)** → **7DSGC Forum Alerts**.
 2. Click **Run workflow**:
    - **Action to run**: `send_latest_post` (sends the newest EN **and** auto-translated JP post right now without touching state) or `send_test_alert`.
    - **Which forum(s) to check**: `all`, `en`, or `jp`.
